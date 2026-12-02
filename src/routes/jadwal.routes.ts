@@ -2,6 +2,7 @@ import { Prisma, StatusJadwal } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../config/db.js';
+import { logAudit } from '../logging/audit.js';
 import { failure, parseBody, success } from '../utils/response.js';
 import { idSchema, jadwalCreateSchema, statusJadwalSchema } from '../utils/validation.js';
 
@@ -46,6 +47,7 @@ router.post('/', async (req, res, next) => {
       return failure(res, 'Jadwal dengan nama, waktu, dan lokasi yang sama sudah tersedia pada tanggal tersebut.', 409);
     }
     const data = await prisma.jadwalPosyandu.create({ data: input });
+    logAudit(req, 'schedule.create', 'success', { type: 'schedule', id: data.id });
     return success(res, data, 'Schedule created', 201);
   } catch (error) { return next(error); }
 });
@@ -53,6 +55,7 @@ router.delete('/:id', async (req, res, next) => {
   try {
     const id = idSchema.parse(req.params.id);
     await prisma.jadwalPosyandu.delete({ where: { id } });
+    logAudit(req, 'schedule.delete', 'success', { type: 'schedule', id });
     return success(res, { id }, 'Schedule deleted');
   } catch (error) { return next(error); }
 });
