@@ -13,6 +13,7 @@ import analyticsRouter from './routes/rekapitulasi.routes.js';
 import dashboardRouter from './routes/dashboard.routes.js';
 import adminRouter from './routes/admin.routes.js';
 import { errorHandler, failure, success } from './utils/response.js';
+import notificationRouter from './routes/notification.routes.js';
 
 export const app = express();
 const allowedOrigins = (process.env.FRONTEND_ORIGIN ?? 'http://localhost:3000').split(',').map((origin) => origin.trim());
@@ -112,5 +113,7 @@ app.use('/api/jadwal', authenticate, jadwalRouter);
 app.use('/api/antrean', authenticate, antreanRouter);
 app.use('/api/pemeriksaan', authenticate, examinationRouter);
 app.use('/api/rekapitulasi', authenticate, analyticsRouter);
+app.use('/api/notifikasi', authenticate, notificationRouter);
 app.use((_req, res) => failure(res, 'Route not found', 404));
 app.use(errorHandler);
+

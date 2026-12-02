@@ -50,7 +50,11 @@ model User {
   role         Role     @default(KADER)
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
-  roles        UserRoleGrant[]
+
+  peserta      Peserta[]
+
+  // Relasi notifikasi
+  notifikasi   Notifikasi[]
 
   @@map("users")
 }
@@ -135,4 +139,87 @@ model Pemeriksaan {
   @@unique([pesertaId, jadwalId])
   @@index([tanggalPemeriksaan, statusPemeriksaan])
   @@map("pemeriksaan")
+}
+
+// ==========================================
+// NOTIFIKASI
+// ==========================================
+
+model Notifikasi {
+  id          String   @id @default(cuid())
+  judul       String
+  pesan       String   @db.Text
+  tipe        String   @default("INFO")
+
+  // Status sudah dibaca atau belum
+  sudahDibaca Boolean  @default(false) @map("sudah_dibaca")
+
+  // Relasi notifikasi dengan akun pengguna
+  userId      String   @map("user_id")
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([userId, sudahDibaca])
+  @@index([createdAt])
+  @@map("notifikasi")
+}
+
+// ==========================================
+// ENUM ROLE
+// ==========================================
+
+enum Role {
+  ADMIN
+  KADER
+  USER
+}
+
+// ==========================================
+// ENUM JENIS KELAMIN
+// ==========================================
+
+enum JenisKelamin {
+  LAKI_LAKI
+  PEREMPUAN
+}
+
+// ==========================================
+// ENUM KATEGORI PESERTA
+// ==========================================
+
+enum KategoriPeserta {
+  BALITA
+  IBU_HAMIL
+  LANSIA
+}
+
+// ==========================================
+// ENUM STATUS JADWAL
+// ==========================================
+
+enum StatusJadwal {
+  MENDATANG
+  BERJALAN
+  SELESAI
+}
+
+// ==========================================
+// ENUM STATUS ANTREAN
+// ==========================================
+
+enum StatusAntrean {
+  MENUNGGU
+  DIPERIKSA
+  SELESAI
+  BATAL
+}
+
+// ==========================================
+// ENUM STATUS PEMERIKSAAN
+// ==========================================
+
+enum StatusPemeriksaan {
+  SELESAI
+  BELUM_DIPERIKSA
 }
