@@ -2,6 +2,7 @@ import { Prisma, KategoriPeserta } from '@prisma/client';
 import { Router } from 'express';
 import { prisma } from '../config/db.js';
 import { requireAdmin } from '../middleware/auth.js';
+import { logAudit } from '../logging/audit.js';
 import { failure, paginationMeta, parseBody, success } from '../utils/response.js';
 import { idSchema, kategoriSchema, paginationSchema, pesertaCreateSchema, pesertaUpdateSchema, searchSchema } from '../utils/validation.js';
 
@@ -22,6 +23,7 @@ router.get('/', async (req, res, next) => {
 router.post('/', async (req, res, next) => {
   try {
     const data = await prisma.peserta.create({ data: parseBody(pesertaCreateSchema, req) });
+    logAudit(req, 'participant.create', 'success', { type: 'participant', id: data.id });
     return success(res, data, 'Participant created', 201);
   } catch (error) { return next(error); }
 });
@@ -37,6 +39,7 @@ router.put('/:id', async (req, res, next) => {
   try {
     const id = idSchema.parse(req.params.id);
     const data = await prisma.peserta.update({ where: { id }, data: parseBody(pesertaUpdateSchema, req) });
+    logAudit(req, 'participant.update', 'success', { type: 'participant', id });
     return success(res, data, 'Participant updated');
   } catch (error) { return next(error); }
 });
@@ -44,6 +47,7 @@ router.delete('/:id', requireAdmin, async (req, res, next) => {
   try {
     const id = idSchema.parse(req.params.id);
     await prisma.peserta.delete({ where: { id } });
+    logAudit(req, 'participant.delete', 'success', { type: 'participant', id });
     return success(res, { id }, 'Participant deleted');
   } catch (error) { return next(error); }
 });

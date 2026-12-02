@@ -7,11 +7,13 @@ import jadwalRouter from './routes/jadwal.routes.js';
 import antreanRouter from './routes/antrean.routes.js';
 import examinationRouter from './routes/pemeriksaan.routes.js';
 import analyticsRouter from './routes/rekapitulasi.routes.js';
+import { requestLogger } from './logging/request-logger.middleware.js';
 import { errorHandler, failure, success } from './utils/response.js';
 
 export const app = express();
 const allowedOrigins = (process.env.FRONTEND_ORIGIN ?? 'http://localhost:3000').split(',').map((origin) => origin.trim());
 app.disable('x-powered-by');
+app.use(requestLogger);
 app.use((req, res, next) => {
   const origin = req.get('origin');
   if (origin && allowedOrigins.includes(origin)) {
@@ -53,7 +55,7 @@ app.get('/api', (req, res) => {
       ${process.env.DATABASE_URL ? '' : '<p><strong>Database belum dikonfigurasi.</strong> Isi DATABASE_URL di backend/.env, jalankan migrasi dan seed admin, lalu mulai ulang backend agar login dapat digunakan.</p>'}
       <div class="actions">
         <a href="http://localhost:3000/login">Buka aplikasi PELITA</a>
-        <a class="secondary" href="/health">Cek status API</a>
+        <a class="secondary" href="/api/health">Cek status API</a>
       </div>
       <p>API tersedia di <code>/api/auth</code>, <code>/api/peserta</code>, <code>/api/jadwal</code>, <code>/api/antrean</code>, <code>/api/pemeriksaan</code>, dan <code>/api/rekapitulasi</code>.</p>
     </main>

@@ -1,6 +1,7 @@
 import { Prisma, StatusAntrean } from '@prisma/client';
 import { Router } from 'express';
 import { prisma } from '../config/db.js';
+import { logAudit } from '../logging/audit.js';
 import { failure, parseBody, success } from '../utils/response.js';
 import { antreanCreateSchema, antreanStatusSchema, idSchema, statusAntreanSchema } from '../utils/validation.js';
 
@@ -37,6 +38,7 @@ router.post('/', async (req, res, next) => {
       const max = await tx.antrean.aggregate({ where: { jadwalId: input.jadwalId }, _max: { noAntrean: true } });
       return tx.antrean.create({ data: { ...input, noAntrean: (max._max.noAntrean ?? 0) + 1 }, include: { peserta: true, jadwal: true } });
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    logAudit(req, 'queue.create', 'success', { type: 'queue', id: data.id });
     return success(res, data, 'Queue registration created', 201);
   } catch (error) { return next(error); }
 });
@@ -69,6 +71,7 @@ router.patch('/:id/status', async (req, res, next) => {
       return updated;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     if (!data) return failure(res, 'Queue record not found', 404);
+    logAudit(req, 'queue.status.update', 'success', { type: 'queue', id });
     return success(res, data, 'Queue status updated');
   } catch (error) { return next(error); }
 });

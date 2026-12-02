@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { prisma } from '../config/db.js';
+import { logAudit } from '../logging/audit.js';
 import { failure, parseBody, success } from '../utils/response.js';
 import { examinationSchema, idSchema } from '../utils/validation.js';
 
@@ -22,6 +23,7 @@ router.post('/', async (req, res, next) => {
       await tx.antrean.update({ where: { id: queue.id }, data: { status: input.statusPemeriksaan === 'SELESAI' ? 'SELESAI' : 'DIPERIKSA' } });
       return examination;
     });
+    logAudit(req, 'examination.save', 'success', { type: 'examination', id: data.id });
     return success(res, data, 'Examination saved', 201);
   } catch (error) {
     if (error instanceof Error && error.message === 'ACTIVE_QUEUE_REQUIRED') return failure(res, 'Active queue registration is required before examination', 409);

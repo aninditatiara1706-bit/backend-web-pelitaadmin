@@ -18,13 +18,14 @@ export function paginationMeta(page: number, limit: number, total: number) {
   return { page, limit, total, totalPages: Math.ceil(total / limit) };
 }
 
-export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
+export const errorHandler: ErrorRequestHandler = (error: unknown, req, res, _next) => {
   if (error instanceof ZodError) return failure(res, 'Validation failed', 400, error.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message })));
   if (error instanceof Prisma.PrismaClientInitializationError) {
-    console.error('Database initialization failed:', {
+    req.log.error({
+      event: 'database.initialization.failed',
       name: error.name,
       errorCode: error.errorCode,
-    });
+    }, 'Database initialization failed');
     if (!process.env.DATABASE_URL) {
       return failure(res, 'Database belum dikonfigurasi. Isi DATABASE_URL di backend/.env, lalu restart backend.', 503);
     }
@@ -39,6 +40,10 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _ne
   if (error instanceof Error && error.message === 'ACTIVE_QUEUE_REQUIRED') return failure(res, 'Active queue registration is required before examination', 409);
   if (error instanceof Error && error.name === 'QueueConflict') return failure(res, error.message, 409);
   if (error instanceof SyntaxError && 'body' in error) return failure(res, 'Request body must be valid JSON', 400);
-  console.error('API request failed:', error);
+  req.log.error({
+    event: 'api.request.failed',
+    errorName: error instanceof Error ? error.name : typeof error,
+    ...(process.env.NODE_ENV === 'production' || !(error instanceof Error) || !error.stack ? {} : { stack: error.stack }),
+  }, 'API request failed');
   return failure(res, 'Internal server error', 500);
 };
