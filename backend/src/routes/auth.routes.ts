@@ -7,6 +7,7 @@ import { failure, parseBody, success } from '../utils/response.js';
 import { loginSchema, registerSchema } from '../utils/validation.js';
 
 const router = Router();
+
 router.post('/register', async (req, res, next) => {
   try {
     const input = parseBody(registerSchema, req);
@@ -35,6 +36,7 @@ router.post('/register', async (req, res, next) => {
     }, 'Registrasi berhasil');
   } catch (error) { return next(error); }
 });
+
 router.post('/login', async (req, res, next) => {
   try {
     const input = parseBody(loginSchema, req);
@@ -45,6 +47,7 @@ router.post('/login', async (req, res, next) => {
     return success(res, { user: { id: user.id, name: user.name, email: user.email, role: user.role } }, 'Login successful');
   } catch (error) { return next(error); }
 });
+
 router.get('/me', authenticate, async (req, res, next) => {
   try {
     const user = await prisma.user.findUnique({
@@ -70,8 +73,68 @@ router.get('/me', authenticate, async (req, res, next) => {
     return next(error);
   }
 });
+
+router.put('/change-password', authenticate, async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.body as {
+      currentPassword?: string;
+      newPassword?: string;
+    };
+
+    if (!currentPassword || !newPassword) {
+      return failure(res, 'Kata sandi saat ini dan kata sandi baru wajib diisi', 400);
+    }
+
+    if (newPassword.length < 8 || !/[a-zA-Z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+      return failure(res, 'Kata sandi baru minimal 8 karakter dan mengandung huruf serta angka', 400);
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: req.user!.id },
+      select: { id: true, passwordHash: true },
+    });
+
+    if (!user) {
+      return failure(res, 'User not found', 404);
+    }
+
+    const validOld = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!validOld) {
+      return failure(res, 'Kata sandi saat ini salah', 400);
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash },
+    });
+
+    return success(res, null, 'Kata sandi berhasil diperbarui');
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.post('/forgot-password', async (req, res, next) => {
+  try {
+    const email = String(req.body?.email ?? '').trim().toLowerCase();
+    if (!email) {
+      return failure(res, 'Email wajib diisi', 400);
+    }
+
+    return success(
+      res,
+      null,
+      'Jika email terdaftar, instruksi reset password telah diproses'
+    );
+  } catch (error) {
+    return next(error);
+  }
+});
+
 router.post('/logout', (_req, res) => {
   res.clearCookie(sessionCookieName, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/' });
   return success(res, null, 'Logout successful');
 });
+
 export default router;
