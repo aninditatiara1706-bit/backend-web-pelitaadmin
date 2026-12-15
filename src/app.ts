@@ -1,3 +1,4 @@
+import adminRouter from './routes/admin.routes.js';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import { authenticate } from './middleware/auth.js';
@@ -7,29 +8,45 @@ import jadwalRouter from './routes/jadwal.routes.js';
 import antreanRouter from './routes/antrean.routes.js';
 import examinationRouter from './routes/pemeriksaan.routes.js';
 import analyticsRouter from './routes/rekapitulasi.routes.js';
+import { requestLogger } from './logging/request-logger.middleware.js';
 import { errorHandler, failure, success } from './utils/response.js';
 
 export const app = express();
-const allowedOrigins = (process.env.FRONTEND_ORIGIN ?? 'http://localhost:3000').split(',').map((origin) => origin.trim());
+
+const allowedOrigins = (process.env.FRONTEND_ORIGIN ?? 'http://localhost:3000')
+  .split(',')
+  .map((origin) => origin.trim());
+
 app.disable('x-powered-by');
+
+// HTTP request logging
+app.use(requestLogger);
+
 app.use((req, res, next) => {
   const origin = req.get('origin');
+
   if (origin && allowedOrigins.includes(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader('Vary', 'Origin');
   }
+
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+
   if (req.method === 'OPTIONS') return res.sendStatus(204);
+
   return next();
 });
+
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
+
 app.get('/api', (req, res) => {
   const acceptsHtml = req.get('accept')?.split(',').some((contentType) =>
     contentType.split(';', 1)[0]?.trim() === 'text/html',
   );
+
   if (acceptsHtml) {
     return res.type('html').send(`<!doctype html>
 <html lang="id">
@@ -53,7 +70,7 @@ app.get('/api', (req, res) => {
       ${process.env.DATABASE_URL ? '' : '<p><strong>Database belum dikonfigurasi.</strong> Isi DATABASE_URL di backend/.env, jalankan migrasi dan seed admin, lalu mulai ulang backend agar login dapat digunakan.</p>'}
       <div class="actions">
         <a href="http://localhost:3000/login">Buka aplikasi PELITA</a>
-        <a class="secondary" href="/health">Cek status API</a>
+        <a class="secondary" href="/api/health">Cek status API</a>
       </div>
       <p>API tersedia di <code>/api/auth</code>, <code>/api/peserta</code>, <code>/api/jadwal</code>, <code>/api/antrean</code>, <code>/api/pemeriksaan</code>, dan <code>/api/rekapitulasi</code>.</p>
     </main>
@@ -65,25 +82,40 @@ app.get('/api', (req, res) => {
     status: 'ok',
     health: '/api/health',
     frontend: 'http://localhost:3000/login',
-    endpoints: ['/api/auth', '/api/peserta', '/api/jadwal', '/api/antrean', '/api/pemeriksaan', '/api/rekapitulasi'],
+    endpoints: [
+      '/api/auth',
+      '/api/peserta',
+      '/api/jadwal',
+      '/api/antrean',
+      '/api/pemeriksaan',
+      '/api/rekapitulasi',
+    ],
   }, 'PELITA API is running');
 });
+
 app.get('/api/health', (_req, res) => {
   const databaseConfigured = Boolean(process.env.DATABASE_URL);
+
   if (!databaseConfigured) {
     return failure(res, 'API aktif, tetapi database belum dikonfigurasi', 503, {
       status: 'needs_configuration',
       databaseConfigured: false,
     });
   }
-  return success(res, { status: 'ok', databaseConfigured: true }, 'API is healthy');
+
+  return success(res, {
+    status: 'ok',
+    databaseConfigured: true,
+  }, 'API is healthy');
 });
+
 app.use('/api/auth', authRouter);
+app.use('/api/admin', authenticate, adminRouter);
 app.use('/api/peserta', authenticate, pesertaRouter);
 app.use('/api/jadwal', authenticate, jadwalRouter);
 app.use('/api/antrean', authenticate, antreanRouter);
 app.use('/api/pemeriksaan', authenticate, examinationRouter);
 app.use('/api/rekapitulasi', authenticate, analyticsRouter);
+
 app.use((_req, res) => failure(res, 'Route not found', 404));
 app.use(errorHandler);
-
