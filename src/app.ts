@@ -1,3 +1,4 @@
+
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import { authenticate } from './middleware/auth.js';
@@ -11,27 +12,90 @@ import { requestLogger } from './logging/request-logger.middleware.js';
 import { errorHandler, failure, success } from './utils/response.js';
 
 export const app = express();
-const allowedOrigins = (process.env.FRONTEND_ORIGIN ?? 'http://localhost:3000').split(',').map((origin) => origin.trim());
+
+// CORS configuration
+const allowedOrigins = (
+  process.env.FRONTEND_ORIGIN ?? 'http://localhost:3000'
+)
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+function isAllowedOrigin(origin?: string): boolean {
+  if (!origin) return false;
+
+  // Exact origins configured in Vercel
+  if (allowedOrigins.includes(origin)) {
+    return true;
+  }
+
+  try {
+    const url = new URL(origin);
+
+    if (url.protocol !== 'https:') {
+      return false;
+    }
+
+    // Allow only preview deployments belonging to Pelita project
+    return /^pelita-[a-z0-9]+-sabilmalik915-wqs-projects\.vercel\.app$/.test(
+      url.hostname
+    );
+  } catch {
+    return false;
+  }
+}
+
 app.disable('x-powered-by');
+
 app.use(requestLogger);
+
+// CORS middleware must run before API routes
 app.use((req, res, next) => {
-  const origin = req.get('origin');
-  if (origin && allowedOrigins.includes(origin)) {
+  const origin = req.get('Origin');
+
+  const allowed = isAllowedOrigin(origin);
+
+  if (allowed && origin) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader('Vary', 'Origin');
   }
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-  if (req.method === 'OPTIONS') return res.sendStatus(204);
-  return next();
+
+  res.setHeader(
+    'Access-Control-Allow-Headers',
+    'Content-Type, Authorization'
+  );
+
+  res.setHeader(
+    'Access-Control-Allow-Methods',
+    'GET, POST, PUT, PATCH, DELETE, OPTIONS'
+  );
+
+  res.setHeader('Access-Control-Max-Age', '86400');
+
+  if (req.method === 'OPTIONS') {
+    if (!allowed) {
+      return res.status(403).json({
+        success: false,
+        message: 'Origin not allowed',
+      });
+    }
+
+    return res.sendStatus(204);
+  }
+
+  next();
 });
+
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
+
+// API homepage
 app.get('/api', (req, res) => {
   const acceptsHtml = req.get('accept')?.split(',').some((contentType) =>
     contentType.split(';', 1)[0]?.trim() === 'text/html',
   );
+
   if (acceptsHtml) {
     return res.type('html').send(`<!doctype html>
 <html lang="id">
@@ -67,24 +131,48 @@ app.get('/api', (req, res) => {
     status: 'ok',
     health: '/api/health',
     frontend: 'http://localhost:3000/login',
-    endpoints: ['/api/auth', '/api/peserta', '/api/jadwal', '/api/antrean', '/api/pemeriksaan', '/api/rekapitulasi'],
+    endpoints: [
+      '/api/auth',
+      '/api/peserta',
+      '/api/jadwal',
+      '/api/antrean',
+      '/api/pemeriksaan',
+      '/api/rekapitulasi',
+    ],
   }, 'PELITA API is running');
 });
+
+// Health check
 app.get('/api/health', (_req, res) => {
   const databaseConfigured = Boolean(process.env.DATABASE_URL);
+
   if (!databaseConfigured) {
-    return failure(res, 'API aktif, tetapi database belum dikonfigurasi', 503, {
-      status: 'needs_configuration',
-      databaseConfigured: false,
-    });
+    return failure(
+      res,
+      'API aktif, tetapi database belum dikonfigurasi',
+      503,
+      {
+        status: 'needs_configuration',
+        databaseConfigured: false,
+      }
+    );
   }
-  return success(res, { status: 'ok', databaseConfigured: true }, 'API is healthy');
+
+  return success(
+    res,
+    { status: 'ok', databaseConfigured: true },
+    'API is healthy'
+  );
 });
+
+// API routes
 app.use('/api/auth', authRouter);
 app.use('/api/peserta', authenticate, pesertaRouter);
 app.use('/api/jadwal', authenticate, jadwalRouter);
 app.use('/api/antrean', authenticate, antreanRouter);
 app.use('/api/pemeriksaan', authenticate, examinationRouter);
 app.use('/api/rekapitulasi', authenticate, analyticsRouter);
+
 app.use((_req, res) => failure(res, 'Route not found', 404));
+
 app.use(errorHandler);
