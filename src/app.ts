@@ -3,6 +3,7 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 import { authenticate } from './middleware/auth.js';
 import authRouter from './routes/auth.routes.js';
+import adminRouter from './routes/admin.routes.js';
 import pesertaRouter from './routes/peserta.routes.js';
 import jadwalRouter from './routes/jadwal.routes.js';
 import antreanRouter from './routes/antrean.routes.js';
@@ -167,6 +168,7 @@ app.get('/api/health', (_req, res) => {
 
 // API routes
 app.use('/api/auth', authRouter);
+app.use('/api/admin', authenticate, adminRouter);
 app.use('/api/peserta', authenticate, pesertaRouter);
 app.use('/api/jadwal', authenticate, jadwalRouter);
 app.use('/api/antrean', authenticate, antreanRouter);
@@ -176,3 +178,5 @@ app.use('/api/rekapitulasi', authenticate, analyticsRouter);
 app.use((_req, res) => failure(res, 'Route not found', 404));
 
 app.use(errorHandler);
+
+export default app;
